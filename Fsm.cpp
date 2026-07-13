@@ -65,11 +65,11 @@ void Fsm::add_transition(State* state_from, State* state_to, int event,
 }
 
 
-void Fsm::add_timed_transition(State* state_from, State* state_to,
+int Fsm::add_timed_transition(State* state_from, State* state_to,
                                unsigned long interval, void (*on_transition)())
 {
   if (state_from == NULL || state_to == NULL)
-    return;
+    return -1;
 
   Transition transition = Fsm::create_transition(state_from, state_to, 0,
                                                  on_transition);
@@ -82,7 +82,7 @@ void Fsm::add_timed_transition(State* state_from, State* state_to,
   m_timed_transitions = (TimedTransition*) realloc(
       m_timed_transitions, (m_num_timed_transitions + 1) * sizeof(TimedTransition));
   m_timed_transitions[m_num_timed_transitions] = timed_transition;
-  m_num_timed_transitions++;
+  return m_num_timed_transitions++;
 }
 
 
@@ -166,6 +166,54 @@ void Fsm::trigger(int event)
     Transition* transition = find_transition(m_current_state, event);
     if (transition != NULL)
       Fsm::make_transition(transition);
+  }
+}
+
+State* Fsm::get_current_state() {
+  return m_current_state;
+}
+
+// Returns the ms left until the soonest armed timed transition of the
+// current state (or of an enclosing composite state) fires; 0 if it is due
+// but not yet processed by run_machine(), -1 if no timed transition is armed.
+long Fsm::time_remaining() {
+  long val = -1;
+  for (int i = 0; i < m_num_timed_transitions; ++i)
+  {
+    TimedTransition* transition = &m_timed_transitions[i];
+    if (is_active(transition->transition.state_from))
+    {
+      if (transition->start != 0)
+      {
+        unsigned long now = millis();
+        long remaining = (transition->start + transition->interval) - now;
+        if (remaining < 0)
+          remaining = 0;
+        if (val == -1 || remaining < val)
+          val = remaining;
+      }
+    }
+  }
+  return val;
+}
+
+void Fsm::reset_interval(int timed_transition_id, unsigned long new_interval) {
+  if (timed_transition_id < 0 || timed_transition_id >= m_num_timed_transitions)
+    return;
+  m_timed_transitions[timed_transition_id].interval = new_interval;
+}
+
+void Fsm::restart(State* initial_state)
+{
+  m_current_state = initial_state;
+  m_initialized = false;
+  for (int i = 0; i < m_num_timed_transitions; ++i)
+  {
+    TimedTransition* transition = &m_timed_transitions[i];
+    if (transition->start != 0)
+    {
+      transition->start = 0;
+    }
   }
 }
 

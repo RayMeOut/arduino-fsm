@@ -51,10 +51,17 @@ public:
   void add_transition(State* state_from, State* state_to, int event,
                       void (*on_transition)());
 
-  void add_timed_transition(State* state_from, State* state_to,
-                            unsigned long interval, void (*on_transition)());
+  int add_timed_transition(State* state_from, State* state_to,
+                           unsigned long interval, void (*on_transition)());
 
   void check_timed_transitions();
+
+  void reset_interval(int timed_transition_id, unsigned long new_interval);
+  long time_remaining();
+
+  void restart(State* initial_state);
+
+  State* get_current_state();
 
   void trigger(int event);
   void run_machine();
